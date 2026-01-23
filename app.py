@@ -2,7 +2,8 @@ import streamlit as st
 import math
 
 # --- Safety Standards & Default Values ---
-# User provided: 2 MW/cm^2 (Optics), 50 J/cm^2 (Optics Fluence)
+# User provided defaults: 
+# Optics: 2 MW/cm^2 (CW/Pulse Peak), 50 J/cm^2 (Fluence)
 # Sensor: 0.15 mW/cm^2 (CW), 1.0 uJ/cm^2 (Pulse)
 
 DEFAULT_LIMITS = {
@@ -24,15 +25,15 @@ st.divider()
 # --- Sidebar: User Inputs ---
 with st.sidebar:
     st.header("1. Laser Source Parameters")
-    wl_nm = st.number_input("Wavelength (nm)", value=1064.0, help="Laser wavelength")
-    m2 = st.number_input("M² Factor", value=1.1, min_value=1.0, help="Beam Quality Factor")
+    wl_nm = st.number_input("Wavelength (nm)", value=1064.0, step=1.0, help="Laser wavelength")
+    m2 = st.number_input("M² Factor", value=1.1, min_value=1.0, step=0.1, help="Beam Quality Factor")
     mode = st.selectbox("Operation Mode", ["CW", "Pulsed"])
     
     # Mode specific inputs
     if mode == "Pulsed":
-        p_avg = st.number_input("Average Power (W)", value=1.0, min_value=0.0)
-        rep = st.number_input("Repetition Rate (Hz)", value=10000.0, min_value=0.1)
-        p_width = st.number_input("Pulse Width (ns)", value=10.0, min_value=0.001)
+        p_avg = st.number_input("Average Power (W)", value=1.0, min_value=0.0, step=0.1)
+        rep = st.number_input("Repetition Rate (Hz)", value=10000.0, min_value=0.1, step=100.0)
+        p_width = st.number_input("Pulse Width (ns)", value=10.0, min_value=0.001, step=1.0)
         
         # Physics Calculations
         if rep > 0:
@@ -45,14 +46,14 @@ with st.sidebar:
         else:
             p_peak = 0
     else:
-        p_avg = st.number_input("CW Power (W)", value=1.0, min_value=0.0)
+        p_avg = st.number_input("CW Power (W)", value=1.0, min_value=0.0, step=0.1)
 
     st.header("2. Optical Path Configuration")
-    d_in = st.number_input("Input Beam Diameter (mm, @1/e²)", value=3.0, min_value=0.1)
+    d_in = st.number_input("Input Beam Diameter (mm, @1/e²)", value=3.0, min_value=0.1, step=0.1)
     
     calc_method = st.radio("Waist Determination", ["Calculate from Lens", "Manual Waist Entry"])
     if calc_method == "Calculate from Lens":
-        f_mm = st.number_input("Lens Focal Length (mm)", value=400.0, min_value=1.0)
+        f_mm = st.number_input("Lens Focal Length (mm)", value=400.0, min_value=1.0, step=10.0)
         # Formula: d0 = (4 * lambda * f * M2) / (pi * D)
         wl_mm = wl_nm * 1e-6
         if d_in > 0:
@@ -60,21 +61,55 @@ with st.sidebar:
         else:
             d_waist_mm = 0
     else:
-        d_waist_um = st.number_input("Manual Waist Diameter (μm)", value=200.0, min_value=1.0)
+        d_waist_um = st.number_input("Manual Waist Diameter (μm)", value=200.0, min_value=1.0, step=10.0)
         d_waist_mm = d_waist_um / 1000.0
 
     st.header("3. Safety Thresholds")
     st.markdown("Adjust these limits based on your specific optics/sensor manual.")
+    
+    # [수정됨] step 파라미터 추가로 +/- 버튼 활성화
     with st.expander("Edit Damage Limits", expanded=False):
         st.subheader("Input Optics Limits")
-        # Split CW and Pulse limits for Optics
-        lim_opt_cw = st.number_input("Max CW Irradiance (W/cm²)", value=DEFAULT_LIMITS["OPTICS_CW_AVG"], format="%.1e")
-        lim_opt_peak = st.number_input("Max Pulse Peak Irradiance (W/cm²)", value=DEFAULT_LIMITS["OPTICS_PULSE_PEAK"], format="%.1e")
-        lim_opt_f = st.number_input("Max Pulse Fluence (J/cm²)", value=DEFAULT_LIMITS["OPTICS_FLUENCE"])
+        
+        # CW Limit (단위 100,000 W/cm^2)
+        lim_opt_cw = st.number_input(
+            "Max CW Irradiance (W/cm²)", 
+            value=DEFAULT_LIMITS["OPTICS_CW_AVG"], 
+            format="%.1e",
+            step=1.0e5 
+        )
+        
+        # Peak Limit (단위 100,000 W/cm^2)
+        lim_opt_peak = st.number_input(
+            "Max Pulse Peak Irradiance (W/cm²)", 
+            value=DEFAULT_LIMITS["OPTICS_PULSE_PEAK"], 
+            format="%.1e",
+            step=1.0e5
+        )
+        
+        # Fluence Limit (단위 1.0 J/cm^2)
+        lim_opt_f = st.number_input(
+            "Max Pulse Fluence (J/cm²)", 
+            value=DEFAULT_LIMITS["OPTICS_FLUENCE"],
+            step=1.0
+        )
         
         st.subheader("Sensor Limits (at Waist)")
-        lim_sen_cw = st.number_input("Sensor CW Limit (W/cm²)", value=DEFAULT_LIMITS["SENSOR_CW"], format="%.2e")
-        lim_sen_p = st.number_input("Sensor Pulse Limit (J/cm²)", value=DEFAULT_LIMITS["SENSOR_PULSE"], format="%.2e")
+        # Sensor CW (단위 1e-5 W/cm^2)
+        lim_sen_cw = st.number_input(
+            "Sensor CW Limit (W/cm²)", 
+            value=DEFAULT_LIMITS["SENSOR_CW"], 
+            format="%.2e",
+            step=1.0e-5
+        )
+        
+        # Sensor Pulse (단위 1e-7 J/cm^2)
+        lim_sen_p = st.number_input(
+            "Sensor Pulse Limit (J/cm²)", 
+            value=DEFAULT_LIMITS["SENSOR_PULSE"], 
+            format="%.2e",
+            step=1.0e-7
+        )
 
 # --- Logic: Area Calculation ---
 # Area = pi * r^2 = pi * (d/2)^2
@@ -197,15 +232,23 @@ with tab2:
     st.write(f"- Input Area: {area_in:.2e} cm²")
     st.write(f"- Waist Area: {area_waist:.2e} cm²")
 
-    st.subheader("3. Safety Threshold Logic")
+    st.subheader("3. Peak Irradiance Calculation (Pulsed Mode)")
+    st.markdown("To calculate **Peak Irradiance** (or Peak Power Density), we first determine the Peak Power of a single pulse:")
+    
+    st.latex(r"P_{peak} [W] = \frac{E_{pulse} [J]}{\tau_{width} [s]}")
+    st.markdown("Then divide by the beam area:")
+    st.latex(r"I_{peak} [W/cm^2] = \frac{P_{peak}}{Area [cm^2]}")
+    
+    if mode == "Pulsed":
+        st.info(f"Current Calculation: {p_peak:.1e} W / {area_in:.2e} cm² = **{p_peak/area_in:.2e} W/cm²**")
+
+    st.subheader("4. Safety Threshold Logic")
     st.markdown("""
     **Input Optics Protection:**
-    - **CW Mode:** Compare Average Irradiance ($W/cm^2$) vs `Optics CW Limit`.
-    - **Pulsed Mode:** Compare Peak Irradiance ($W/cm^2$) vs `Optics Peak Limit` **AND** Fluence ($J/cm^2$) vs `Optics Fluence Limit`.
+    - **CW Mode:** Compare Average Irradiance vs `Optics CW Limit`.
+    - **Pulsed Mode:** Compare Peak Irradiance vs `Optics Peak Limit` **AND** Fluence vs `Optics Fluence Limit`.
     
     **Sensor Protection:**
     - **CW Mode:** Compare Average Irradiance at Waist vs `Sensor CW Limit`.
     - **Pulsed Mode:** Compare Fluence at Waist vs `Sensor Pulse Limit`.
     """)
-    
-    st.info("Note: The 'Peak Power' for pulsed lasers is calculated as $P_{peak} = E_{pulse} / t_{width}$.")
